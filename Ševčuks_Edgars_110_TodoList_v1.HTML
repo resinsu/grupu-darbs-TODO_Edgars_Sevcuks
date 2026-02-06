@@ -1,97 +1,102 @@
-<!-- Edgars Ševčuks
-1 versija
--->
 <!doctype html>
 <html lang="lv">
   <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>To do list</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">     
-        <style>
-          .task-text { cursor: pointer; user-select: none; }
-        </style>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>To do list</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+      .task-text { cursor: pointer; user-select: none; }
+    </style>
   </head>
-<body class="bg-light">
-<div class="container py-5">       
-<div class="card shadow-sm mx-auto" style="max-width: 800px;">
-  <div class="card-body p-4">
-  <h3>My To Do List</h3>
-  <div class="input-group mb-3">
-  <select id="priorityInput" class="form-select" style="max-width: 150px;">
-<option value="bg-warning">Vidēja</option>
-<option value="bg-danger">Svarīgi</option>
-<option value="bg-secondary">Zema</option>
-  </select>
-  <input type="text" id="myInput" class="form-control" placeholder="Title...">
-  <button type="button" class="btn btn-primary px-4" onclick="newElement()" class="addBtn">Pievienot</button>
-  </div>
-<ul id="task-list" class="list-group list-group-flush border rounded"></ul>
-</div>
-</div>
-<script>
-  window.onload = loadData;
-    function newElement() {
+  <body class="bg-light">
+    <div class="container py-5">
+      <div class="card shadow-sm mx-auto" style="max-width: 800px;">
+        <div class="card-body p-4">
+          <h3>My To Do List</h3>
+          <div class="input-group mb-3">
+            <select id="priorityInput" class="form-select" style="max-width: 150px;">
+              <option value="bg-warning">Vidēja</option>
+              <option value="bg-danger">Svarīgi</option>
+              <option value="bg-secondary">Zema</option>
+            </select>
+            <input type="text" id="myInput" class="form-control" placeholder="Title...">
+            <button type="button" class="btn btn-primary px-4" onclick="newElement()">Pievienot</button>
+          </div>
+          <ul id="task-list" class="list-group list-group-flush border rounded"></ul>
+        </div>
+      </div>
+    </div>
+    <script>
+      const STORAGE_KEY = "todoData";
+      window.onload = loadData;
+      function newElement() {
         const input = document.getElementById("myInput");
-        const priority = document.getElementById("priorityInput");        
-        if (input.value.trim() === "") return;
-        let priorityText = priority.options[priority.selectedIndex].text.toUpperCase();        
-        addTaskToUI(input.value, priority.value, priorityText, false);        
+        const priority = document.getElementById("priorityInput");
+        const text = input.value.trim();
+        if (text === "") return;
+        const bgClass = priority.value; // e.g. "bg-warning"
+        const priorityText = priority.options[priority.selectedIndex].text.toUpperCase();
+        addTaskToUI(text, bgClass, priorityText, false);
         input.value = "";
         saveData();
-    }
-    function addTaskToUI(text, bgClass, pText, isDone) {
+      }
+      function addTaskToUI(text, bgClass, pText, isDone) {
         const li = document.createElement("li");
         li.className = "list-group-item d-flex justify-content-between align-items-center py-3";
         const doneStyle = isDone ? "text-decoration-line-through text-muted" : "";
         li.innerHTML = `
-            <div class="d-flex align-items-center">
-                <span class="badge ${bgClass} me-3" style="min-width: 60px;">${pText}</span>
-                <span class="task-text ${doneStyle}" onclick="toggleDone(this)">${text}</span>
-            </div>
-            <button class="btn btn-outline-danger btn-sm px-3" onclick="removeTask(this)">Dzēst</button>
+          <div class="d-flex align-items-center">
+            <span class="badge ${bgClass} me-3" style="min-width: 60px;">${pText}</span>
+            <span class="task-text ${doneStyle}" onclick="toggleDone(this)">${escapeHtml(text)}</span>
+          </div>
+          <button class="btn btn-outline-danger btn-sm px-3" onclick="removeTask(this)">Dzēst</button>
         `;
         document.getElementById("task-list").appendChild(li);
-    }
-    function toggleDone(element) {
+      }
+      function toggleDone(element) {
         element.classList.toggle("text-decoration-line-through");
         element.classList.toggle("text-muted");
-        saveData(); 
-    }
-    function removeTask(button) {
+        saveData();
+      }
+      function removeTask(button) {
         button.parentElement.remove();
         saveData();
-    }
-    function saveData() {
+      }
+      function saveData() {
         const tasks = [];
         document.querySelectorAll("#task-list li").forEach(li => {
-            tasks.push({
-                text: li.querySelector(".task-text").innerText,
-                bgClass: li.querySelector(".badge").classList[1],
-                pText: li.querySelector(".badge").innerText,
-                isDone: li.querySelector(".task-text").classList.contains("text-decoration-line-through")
-            });
+          const textEl = li.querySelector(".task-text");
+          const badgeEl = li.querySelector(".badge");
+          const bgClass = Array.from(badgeEl.classList).find(c => c.startsWith("bg-")) || "";
+          tasks.push({
+            text: textEl.innerText,
+            bgClass: bgClass,
+            pText: badgeEl.innerText,
+            isDone: textEl.classList.contains("text-decoration-line-through")
+          });
         });
-        localStorage.setItem("todoStorage", JSON.stringify(tasks));
-    }
-    function loadData() {
-        const data = localStorage.getItem("todoData");
-        if (data) {
-            const tasks = JSON.parse(saved);
-tasks.forEach(t => addTaskToUI(t.text, t.bgClass, t.pText, t.isDone));
-            };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      }
+      function loadData() {
+        const data = localStorage.getItem(STORAGE_KEY);
+        if (!data) return;
+        try {
+          const tasks = JSON.parse(data);
+          document.getElementById("task-list").innerHTML = "";
+          tasks.forEach(t => addTaskToUI(t.text, t.bgClass, t.pText, !!t.isDone));
+        } catch (e) {
+          console.error("Failed to parse saved todo data:", e);
         }
-    function funk1() {
-    const x = document.getElementById("myInput");
-    if (x.value === "") return;    
-    const li = document.createElement("li");
-    li.className = "list-group-item justify-content-between align-items-center";    
-    li.innerHTML = `
-    <span onclick= "izsvitrot ()">${x.value}</span> 
-    <button type="button" class="btn btn-danger" class="btn-outline-danger" onclick="this.parentElement.remove()">Dzēst</button>`;    
-    document.getElementById("task-list").appendChild(li);
-    x.value = " ";       
-    }
-</script>
-</body>
+      }
+      function escapeHtml(str) {
+        return str
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+    </script>
+  </body>
 </html>
